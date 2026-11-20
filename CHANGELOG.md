@@ -1,5 +1,17 @@
 # Changelog
 
+# [3.15.0](https://github.com/digitalelvis/neuronai-studio/compare/v3.14.1...v3.15.0) (2026-11-20)
+
+
+### Bug Fixes
+
+* **memory:** replace message blocks in applyVisionPolicy to avoid StoredAttachmentContent leak ([8a80748](https://github.com/digitalelvis/neuronai-studio/commit/8a8074866d8d742c2cb58cdfcc93d0737e491d6b))
+
+
+### Features
+
+* **providers:** add retrying HTTP client, HttpClientFactory, and model fallback ([5c5e9fd](https://github.com/digitalelvis/neuronai-studio/commit/5c5e9fd5a989c7b61f516ceb6d480a4484a41b82))
+
 ## [3.14.1](https://github.com/digitalelvis/neuronai-studio/compare/v3.14.0...v3.14.1) (2026-10-02)
 
 
