@@ -71,7 +71,17 @@ class ChatContentStorage
         }
 
         $clone = clone $message;
-        $clone->setContents($resolved === [] ? '' : $resolved);
+
+        if ($resolved === []) {
+            $clone->setContents('');
+        } else {
+            $resolvedBlocks = array_values($resolved);
+            $clone->setContents(array_shift($resolvedBlocks));
+
+            foreach ($resolvedBlocks as $block) {
+                $clone->addContent($block);
+            }
+        }
 
         return $clone;
     }
