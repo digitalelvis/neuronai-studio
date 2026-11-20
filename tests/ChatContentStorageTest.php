@@ -11,7 +11,9 @@ use DigitalElvis\NeuronAIStudio\Runtime\Messages\StoredAttachmentContent;
 use Illuminate\Support\Facades\Storage;
 use NeuronAI\Chat\Enums\SourceType;
 use NeuronAI\Chat\Messages\ContentBlocks\ImageContent;
+use NeuronAI\Chat\Messages\ContentBlocks\TextContent;
 use NeuronAI\Chat\Messages\UserMessage;
+use NeuronAI\Providers\Gemini\MessageMapper as GeminiMessageMapper;
 
 class ChatContentStorageTest extends TestCase
 {
@@ -97,5 +99,50 @@ class ChatContentStorageTest extends TestCase
         $encoded = json_encode($record->content);
         $this->assertStringContainsString('storage_key', (string) $encoded);
         $this->assertStringNotContainsString('jpeg-bytes', (string) $encoded);
+    }
+
+    public function test_apply_vision_policy_replaces_blocks_without_leaking_stored_attachment_to_gemini_mapper(): void
+    {
+        Storage::fake('local');
+        config(['neuronai-studio.attachments.disk' => 'local']);
+
+        $storageKey = 'neuronai-studio/attachments/sample.png';
+        Storage::disk('local')->put($storageKey, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='));
+
+        $storage = new ChatContentStorage(new MessageFactory);
+        $message = new UserMessage([
+            new TextContent('hello'),
+            new StoredAttachmentContent($storageKey, 'image', 'image/png', 'sample.png'),
+        ]);
+
+        // Vision disabled: only the TextContent remains, no StoredAttachmentContent, no duplicate TextContent
+        $visionOff = $storage->applyVisionPolicy([$message], visionEnabled: false);
+        $offBlocks = $visionOff[0]->getContentBlocks();
+        $this->assertCount(1, $offBlocks);
+        $this->assertInstanceOf(TextContent::class, $offBlocks[0]);
+        $this->assertSame('hello', $offBlocks[0]->content);
+
+        $geminiOff = (new GeminiMessageMapper)->map($visionOff);
+        $this->assertCount(1, $geminiOff);
+
+        // Vision enabled: TextContent + hydrated ImageContent, no StoredAttachmentContent, no duplicate TextContent
+        $visionOn = $storage->applyVisionPolicy([$message], visionEnabled: true);
+        $onBlocks = $visionOn[0]->getContentBlocks();
+        $this->assertCount(2, $onBlocks);
+        $this->assertInstanceOf(TextContent::class, $onBlocks[0]);
+        $this->assertInstanceOf(ImageContent::class, $onBlocks[1]);
+
+        $geminiOn = (new GeminiMessageMapper)->map($visionOn);
+        $this->assertCount(1, $geminiOn);
+
+        // Attachment-only message with vision disabled resolves to a single empty TextContent
+        $attachmentOnly = new UserMessage([
+            new StoredAttachmentContent($storageKey, 'image', 'image/png', 'sample.png'),
+        ]);
+        $attachmentOnlyOff = $storage->applyVisionPolicy([$attachmentOnly], visionEnabled: false);
+        $attachmentOnlyBlocks = $attachmentOnlyOff[0]->getContentBlocks();
+        $this->assertCount(1, $attachmentOnlyBlocks);
+        $this->assertInstanceOf(TextContent::class, $attachmentOnlyBlocks[0]);
+        $this->assertCount(1, (new GeminiMessageMapper)->map($attachmentOnlyOff));
     }
 }

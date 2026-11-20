@@ -285,6 +285,36 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Provider HTTP Retry & Model Fallback
+    |--------------------------------------------------------------------------
+    |
+    | Automatic exponential-backoff retry for transient provider HTTP failures
+    | (429/5xx/network) across ProviderRegistry and EmbeddingsFactory. Stream
+    | calls only retry before the response body begins streaming.
+    |
+    | Optional per-provider model fallbacks wrap the resolved AIProviderInterface
+    | and trigger only after primary retries are exhausted on a retryable error.
+    |
+    */
+
+    'retry' => [
+        'enabled' => (bool) env('NEURONAI_STUDIO_RETRY_ENABLED', true),
+        'max_attempts' => (int) env('NEURONAI_STUDIO_RETRY_MAX_ATTEMPTS', 3),
+        'base_delay_ms' => (int) env('NEURONAI_STUDIO_RETRY_BASE_DELAY_MS', 600),
+        'max_delay_ms' => (int) env('NEURONAI_STUDIO_RETRY_MAX_DELAY_MS', 5000),
+        'status_codes' => [408, 429, 500, 502, 503, 504, 529],
+        'retry_network_errors' => (bool) env('NEURONAI_STUDIO_RETRY_NETWORK_ERRORS', true),
+        'log_channel' => env('NEURONAI_STUDIO_RETRY_LOG_CHANNEL'),
+        'fallback_max_attempts' => (int) env('NEURONAI_STUDIO_RETRY_FALLBACK_MAX_ATTEMPTS', 1),
+        'fallbacks' => [
+            // 'gemini' => [
+            //     'gemini-3.5-flash' => 'gemini-3.5-flash-lite',
+            // ],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Classifier (System One: TypeSafe or Laya)
     |--------------------------------------------------------------------------
     |
