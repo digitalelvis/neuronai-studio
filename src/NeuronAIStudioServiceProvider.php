@@ -25,6 +25,7 @@ use DigitalElvis\NeuronAIStudio\Registry\OutputClassRegistry;
 use DigitalElvis\NeuronAIStudio\Registry\ProviderRegistry;
 use DigitalElvis\NeuronAIStudio\Registry\ToolRegistry;
 use DigitalElvis\NeuronAIStudio\Runtime\Checkpoint\CheckpointService;
+use DigitalElvis\NeuronAIStudio\Runtime\Http\HttpClientFactory;
 use DigitalElvis\NeuronAIStudio\Runtime\McpToolResolver;
 use DigitalElvis\NeuronAIStudio\Runtime\NodeExecutors\CheckpointingExecutor;
 use DigitalElvis\NeuronAIStudio\Runtime\Rag\DocumentIngestService;
@@ -80,8 +81,12 @@ class NeuronAIStudioServiceProvider extends ServiceProvider
             return new NodeTypeRegistry;
         });
 
-        $this->app->singleton(ProviderRegistry::class, function () {
-            return new ProviderRegistry;
+        $this->app->singleton(HttpClientFactory::class, function () {
+            return new HttpClientFactory;
+        });
+
+        $this->app->singleton(ProviderRegistry::class, function ($app) {
+            return new ProviderRegistry($app->make(HttpClientFactory::class));
         });
 
         $this->app->singleton(ToolRegistry::class, function () {
@@ -129,8 +134,8 @@ class NeuronAIStudioServiceProvider extends ServiceProvider
             return new CheckpointService;
         });
 
-        $this->app->singleton(EmbeddingsFactory::class, function () {
-            return new EmbeddingsFactory;
+        $this->app->singleton(EmbeddingsFactory::class, function ($app) {
+            return new EmbeddingsFactory($app->make(HttpClientFactory::class));
         });
 
         $this->app->singleton(VectorStoreFactory::class, function () {

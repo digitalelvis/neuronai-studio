@@ -9,6 +9,7 @@ use DigitalElvis\NeuronAIStudio\Registry\ProviderRegistry;
 use DigitalElvis\NeuronAIStudio\Runtime\AgentRunner;
 use DigitalElvis\NeuronAIStudio\Runtime\BuilderWorkflowState;
 use DigitalElvis\NeuronAIStudio\Runtime\GraphContext;
+use DigitalElvis\NeuronAIStudio\Runtime\Http\FallbackAIProvider;
 use DigitalElvis\NeuronAIStudio\Runtime\MessageFactory;
 use DigitalElvis\NeuronAIStudio\Runtime\StateTemplateInterpolator;
 use DigitalElvis\NeuronAIStudio\Runtime\StructuredOutput\StructuredOutputResolver;
@@ -103,6 +104,16 @@ class LlmNodeExecutor implements NodeExecutorInterface
 
     protected function recordUsage(WorkflowState $state, string $provider, string $model, Message $message): void
     {
+        $fallback = $message->getMetadata(FallbackAIProvider::FALLBACK_METADATA_KEY);
+        if (is_array($fallback)) {
+            if (is_string($fallback['provider'] ?? null) && $fallback['provider'] !== '') {
+                $provider = $fallback['provider'];
+            }
+            if (is_string($fallback['model'] ?? null) && $fallback['model'] !== '') {
+                $model = $fallback['model'];
+            }
+        }
+
         $usage = $message->getUsage();
         $promptTokens = $usage ? $usage->inputTokens : 0;
         $completionTokens = $usage ? $usage->outputTokens : 0;
