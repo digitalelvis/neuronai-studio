@@ -11,6 +11,7 @@ use NeuronAI\Observability\Events\ToolCalled;
 use DigitalElvis\NeuronAIStudio\Models\StudioRun;
 use DigitalElvis\NeuronAIStudio\Models\StudioTrace;
 use DigitalElvis\NeuronAIStudio\Models\StudioTraceSpan;
+use DigitalElvis\NeuronAIStudio\Runtime\Http\FallbackAIProvider;
 use DigitalElvis\NeuronAIStudio\Runtime\Routing\RoutingDecision;
 use DigitalElvis\NeuronAIStudio\Usage\UsageRecorder;
 
@@ -89,6 +90,17 @@ class TelemetryTracker implements ObserverInterface
                 $this->recordRoutingSpan($decision, $parentSpanId ?: null);
             }
 
+            $fallback = $response->getMetadata(FallbackAIProvider::FALLBACK_METADATA_KEY);
+            if (is_array($fallback)) {
+                if (is_string($fallback['provider'] ?? null) && $fallback['provider'] !== '') {
+                    $provider = $fallback['provider'];
+                }
+                if (is_string($fallback['model'] ?? null) && $fallback['model'] !== '') {
+                    $model = $fallback['model'];
+                }
+                $this->recordFallbackSpan($fallback, $parentSpanId ?: null);
+            }
+
             $this->usageRecorder->recordLlmSpan(
                 $this->run,
                 $this->trace,
@@ -149,6 +161,30 @@ class TelemetryTracker implements ObserverInterface
                 'model' => $decision->model,
                 'classified' => $decision->classified,
             ],
+            'prompt_tokens' => 0,
+            'completion_tokens' => 0,
+            'total_tokens' => 0,
+            'estimated_cost' => 0,
+            'started_at' => now(),
+            'finished_at' => now(),
+            'duration_ms' => 0,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $fallback
+     */
+    protected function recordFallbackSpan(array $fallback, ?string $parentSpanId): void
+    {
+        StudioTraceSpan::create([
+            'trace_id' => $this->trace->id,
+            'parent_span_id' => $parentSpanId,
+            'name' => 'model_fallback',
+            'type' => 'fallback',
+            'provider' => is_string($fallback['provider'] ?? null) ? $fallback['provider'] : $this->provider,
+            'model' => is_string($fallback['model'] ?? null) ? $fallback['model'] : $this->model,
+            'status' => 'completed',
+            'output' => $fallback,
             'prompt_tokens' => 0,
             'completion_tokens' => 0,
             'total_tokens' => 0,

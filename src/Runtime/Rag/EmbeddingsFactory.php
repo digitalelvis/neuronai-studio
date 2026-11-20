@@ -4,7 +4,9 @@ namespace DigitalElvis\NeuronAIStudio\Runtime\Rag;
 
 use Closure;
 use DigitalElvis\NeuronAIStudio\Models\KnowledgeBase;
+use DigitalElvis\NeuronAIStudio\Runtime\Http\HttpClientFactory;
 use InvalidArgumentException;
+use NeuronAI\HttpClient\HttpClientInterface;
 use NeuronAI\RAG\Embeddings\CohereEmbeddingsProvider;
 use NeuronAI\RAG\Embeddings\EmbeddingsProviderInterface;
 use NeuronAI\RAG\Embeddings\GeminiEmbeddingsProvider;
@@ -23,8 +25,9 @@ class EmbeddingsFactory
     /** @var array<string, Closure(array<string, mixed>): EmbeddingsProviderInterface> */
     protected array $resolvers = [];
 
-    public function __construct()
-    {
+    public function __construct(
+        protected ?HttpClientFactory $httpClients = null,
+    ) {
         $this->registerDefaults();
     }
 
@@ -72,6 +75,7 @@ class EmbeddingsFactory
                 key: $this->resolveKey($ctx, 'OPENAI_API_KEY'),
                 model: $ctx['model'],
                 dimensions: $dimensions !== null ? (int) $dimensions : null,
+                httpClient: $this->httpClientFor($ctx),
             );
         };
 
@@ -82,17 +86,20 @@ class EmbeddingsFactory
                 key: $this->resolveKey($ctx, 'MISTRAL_API_KEY'),
                 model: $ctx['model'],
                 dimensions: $dimensions !== null ? (int) $dimensions : null,
+                httpClient: $this->httpClientFor($ctx),
             );
         };
 
         $this->resolvers['gemini'] = fn (array $ctx): EmbeddingsProviderInterface => new GeminiEmbeddingsProvider(
             key: $this->resolveKey($ctx, 'GEMINI_API_KEY'),
             model: $ctx['model'],
+            httpClient: $this->httpClientFor($ctx),
         );
 
         $this->resolvers['ollama'] = fn (array $ctx): EmbeddingsProviderInterface => new OllamaEmbeddingsProvider(
             model: $ctx['model'],
             url: (string) ($ctx['config']['url'] ?? 'http://localhost:11434/api'),
+            httpClient: $this->httpClientFor($ctx),
         );
 
         $this->resolvers['voyage'] = function (array $ctx): EmbeddingsProviderInterface {
@@ -102,13 +109,39 @@ class EmbeddingsFactory
                 key: $this->resolveKey($ctx, 'VOYAGE_API_KEY'),
                 model: $ctx['model'],
                 dimensions: $dimensions !== null ? (int) $dimensions : null,
+                httpClient: $this->httpClientFor($ctx),
             );
         };
 
         $this->resolvers['cohere'] = fn (array $ctx): EmbeddingsProviderInterface => new CohereEmbeddingsProvider(
             key: $this->resolveKey($ctx, 'COHERE_API_KEY'),
             model: $ctx['model'],
+            httpClient: $this->httpClientFor($ctx),
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $ctx
+     */
+    protected function httpClientFor(array $ctx): HttpClientInterface
+    {
+        $provider = (string) ($ctx['provider'] ?? '');
+        $config = array_merge((array) ($ctx['config'] ?? []), ['embeddings' => true]);
+
+        return $this->httpClientFactory()->make($provider, $config);
+    }
+
+    protected function httpClientFactory(): HttpClientFactory
+    {
+        if ($this->httpClients !== null) {
+            return $this->httpClients;
+        }
+
+        if (function_exists('app') && app()->bound(HttpClientFactory::class)) {
+            return app(HttpClientFactory::class);
+        }
+
+        return $this->httpClients = new HttpClientFactory;
     }
 
     /**

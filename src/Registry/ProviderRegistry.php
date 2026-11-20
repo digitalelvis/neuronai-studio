@@ -2,9 +2,14 @@
 
 namespace DigitalElvis\NeuronAIStudio\Registry;
 
+use Closure;
+use DigitalElvis\NeuronAIStudio\Runtime\Http\FallbackAIProvider;
+use DigitalElvis\NeuronAIStudio\Runtime\Http\HttpClientFactory;
+use DigitalElvis\NeuronAIStudio\Runtime\Http\RetryConfig;
 use DigitalElvis\NeuronAIStudio\Support\ProviderParameters;
 use DigitalElvis\NeuronAIStudio\Support\StudioTranslator;
 use InvalidArgumentException;
+use NeuronAI\HttpClient\HttpClientInterface;
 use NeuronAI\Providers\AIProviderInterface;
 use NeuronAI\Providers\Anthropic\Anthropic;
 use NeuronAI\Providers\Cohere\Cohere;
@@ -27,6 +32,34 @@ use NeuronAI\Providers\OpenAI\Responses\OpenAIResponses;
 
 class ProviderRegistry
 {
+    public function __construct(
+        protected ?HttpClientFactory $httpClients = null,
+    ) {}
+
+    /**
+     * Replace the base HTTP client factory (e.g. swap GuzzleHttpClient for AmpHttpClient).
+     *
+     * @param  ?Closure(string, array<string, mixed>): HttpClientInterface  $factory
+     */
+    public function createHttpClientUsing(?Closure $factory): static
+    {
+        $this->httpClientFactory()->createUsing($factory);
+
+        return $this;
+    }
+
+    /**
+     * Append a decorator invoked after the built-in RetryingHttpClient wrapper.
+     *
+     * @param  Closure(HttpClientInterface, string, array<string, mixed>): HttpClientInterface  $decorator
+     */
+    public function extendHttpClient(Closure $decorator): static
+    {
+        $this->httpClientFactory()->extend($decorator);
+
+        return $this;
+    }
+
     /** @return array<string, array{label: string, models: array}> */
     public function all(): array
     {
@@ -77,7 +110,45 @@ class ProviderRegistry
 
         $this->assertProviderConfigured($provider, $config);
 
-        return $this->makeProvider($provider, $config);
+        $primary = $this->makeProvider($provider, $config);
+
+        $retry = RetryConfig::fromConfig();
+        $fallbackModels = $retry->enabled
+            ? $retry->fallbackModelsFor($provider, (string) $config['model'])
+            : [];
+
+        if ($fallbackModels === []) {
+            return $primary;
+        }
+
+        $entries = [];
+        foreach ($fallbackModels as $fallbackModel) {
+            $entries[] = [
+                'provider' => $provider,
+                'model' => $fallbackModel,
+                'resolver' => function () use ($provider, $config, $fallbackModel, $retry): AIProviderInterface {
+                    $fallbackConfig = $config;
+                    $fallbackConfig['model'] = $fallbackModel;
+                    if (! isset($fallbackConfig['httpClient']) || ! $fallbackConfig['httpClient'] instanceof HttpClientInterface) {
+                        $fallbackConfig['httpClient'] = $this->makeHttpClient(
+                            $provider,
+                            $fallbackConfig,
+                            $retry->withMaxAttempts($retry->fallbackMaxAttempts),
+                        );
+                    }
+
+                    return $this->makeProvider($provider, $fallbackConfig);
+                },
+            ];
+        }
+
+        return new FallbackAIProvider(
+            primary: $primary,
+            primaryProviderName: $provider,
+            primaryModel: (string) $config['model'],
+            fallbacks: $entries,
+            config: $retry,
+        );
     }
 
     /**
@@ -149,8 +220,29 @@ class ProviderRegistry
     }
 
     /** @param array<string, mixed> $config */
+    protected function makeHttpClient(string $provider, array $config, ?RetryConfig $retryOverride = null): HttpClientInterface
+    {
+        return $this->httpClientFactory()->make($provider, $config, $retryOverride);
+    }
+
+    protected function httpClientFactory(): HttpClientFactory
+    {
+        if ($this->httpClients !== null) {
+            return $this->httpClients;
+        }
+
+        if (function_exists('app') && app()->bound(HttpClientFactory::class)) {
+            return app(HttpClientFactory::class);
+        }
+
+        return $this->httpClients = new HttpClientFactory;
+    }
+
+    /** @param array<string, mixed> $config */
     protected function makeProvider(string $provider, array $config): AIProviderInterface
     {
+        $config['httpClient'] = $this->makeHttpClient($provider, $config);
+
         return match ($provider) {
             'anthropic' => new Anthropic(...$config),
             'openai' => new OpenAI(...$config),
