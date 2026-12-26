@@ -1,5 +1,12 @@
 # Changelog
 
+# [3.16.0](https://github.com/digitalelvis/neuronai-studio/compare/v3.15.0...v3.16.0) (2026-12-26)
+
+
+### Features
+
+* **providers:** add Yarm Router (9Router) provider ([6425eb5](https://github.com/digitalelvis/neuronai-studio/commit/6425eb58a6d1af353c79b9244289a0dbec5f6699))
+
 # [3.15.0](https://github.com/digitalelvis/neuronai-studio/compare/v3.14.1...v3.15.0) (2026-11-20)
 
 
