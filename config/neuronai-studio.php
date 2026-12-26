@@ -207,6 +207,17 @@ return [
                 'gemini-2.5-flash-lite',
             ],
         ],
+        'yarm-router' => [
+            'label' => 'Yarm Router',
+            'models' => [
+                'yarm-extra-light',
+                'yarm-light',
+                'yarm-medium',
+                'yarm-copilot',
+                'yarm-marketing',
+                'yarm-code',
+            ],
+        ],
         'ollama' => [
             'label' => 'Ollama',
             'models' => [
