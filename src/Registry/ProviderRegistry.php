@@ -29,6 +29,7 @@ use NeuronAI\Providers\OpenAI\Audio\OpenAITextToSpeech;
 use NeuronAI\Providers\OpenAI\Image\OpenAIImage;
 use NeuronAI\Providers\OpenAI\OpenAI;
 use NeuronAI\Providers\OpenAI\Responses\OpenAIResponses;
+use NeuronAI\Providers\OpenAILike;
 
 class ProviderRegistry
 {
@@ -209,6 +210,7 @@ class ProviderRegistry
             'deepseek' => 'DEEPSEEK_KEY',
             'huggingface' => 'HUGGINGFACE_KEY',
             'cohere' => 'COHERE_KEY',
+            'yarm-router' => 'NEURON_ROUTER_KEY',
             'elevenlabs-tts', 'elevenlabs-stt' => 'ELEVENLABS_KEY',
             default => 'the provider key in config/neuron.php',
         };
@@ -244,6 +246,7 @@ class ProviderRegistry
         $config['httpClient'] = $this->makeHttpClient($provider, $config);
 
         return match ($provider) {
+            'yarm-router' => $this->makeYarmRouterProvider($config),
             'anthropic' => new Anthropic(...$config),
             'openai' => new OpenAI(...$config),
             'openai-responses' => new OpenAIResponses(...$config),
@@ -266,5 +269,30 @@ class ProviderRegistry
                 "Unsupported AI provider [{$provider}]. Add support in ProviderRegistry or choose a configured provider."
             ),
         };
+    }
+
+    /**
+     * Yarm Router is a self-hosted OpenAI-compatible gateway. The base URI is read from
+     * config (neuron.provider.yarm-router.url), so each host points it at its own router.
+     *
+     * @param  array<string, mixed>  $config
+     */
+    protected function makeYarmRouterProvider(array $config): OpenAILike
+    {
+        $url = $config['url'] ?? null;
+
+        if (! is_string($url) || $url === '') {
+            throw new InvalidArgumentException(
+                'AI provider [yarm-router] needs a router URL. Set NINEROUTER_URL in .env or neuron.provider.yarm-router.url in config/neuron.php.'
+            );
+        }
+
+        return new OpenAILike(
+            baseUri: $url,
+            key: (string) $config['key'],
+            model: (string) $config['model'],
+            parameters: is_array($config['parameters'] ?? null) ? $config['parameters'] : [],
+            httpClient: $config['httpClient'] ?? null,
+        );
     }
 }

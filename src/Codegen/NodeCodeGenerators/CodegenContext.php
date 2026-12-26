@@ -30,6 +30,7 @@ class CodegenContext
             'deepseek' => "(new \\NeuronAI\\Providers\\Deepseek\\Deepseek({$keyExpr}, ".var_export($model, true)."))",
             'huggingface' => "(new \\NeuronAI\\Providers\\HuggingFace\\HuggingFace({$keyExpr}, ".var_export($model, true)."))",
             'cohere' => "(new \\NeuronAI\\Providers\\Cohere\\Cohere({$keyExpr}, ".var_export($model, true)."))",
+            'yarm-router' => "(new \\NeuronAI\\Providers\\OpenAILike((string) config({$urlConfig}), {$keyExpr}, ".var_export($model, true)."))",
             default => throw new \InvalidArgumentException("Unsupported AI provider [{$provider}] for codegen."),
         };
     }
@@ -59,6 +60,7 @@ class CodegenContext
             'openai' => "use NeuronAI\\Providers\\OpenAI\\OpenAI;\n",
             'openai-responses' => "use NeuronAI\\Providers\\OpenAI\\Responses\\OpenAIResponses;\n",
             'gemini' => "use NeuronAI\\Providers\\Gemini\\Gemini;\n",
+            'yarm-router' => "use NeuronAI\\Providers\\OpenAILike;\n",
             'ollama' => "use NeuronAI\\Providers\\Ollama\\Ollama;\n",
             'mistral' => "use NeuronAI\\Providers\\Mistral\\Mistral;\n",
             'deepseek' => "use NeuronAI\\Providers\\Deepseek\\Deepseek;\n",

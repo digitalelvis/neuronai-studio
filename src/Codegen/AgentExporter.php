@@ -261,6 +261,7 @@ PHP;
             'openai' => 'OpenAI',
             'openai-responses' => 'OpenAIResponses',
             'gemini' => 'Gemini',
+            'yarm-router' => 'OpenAILike',
             'ollama' => 'Ollama',
             'mistral' => 'Mistral',
             'deepseek' => 'Deepseek',

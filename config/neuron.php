@@ -90,6 +90,17 @@ return [
         ],
 
         /*
+         * Yarm Router (self-hosted 9Router gateway, OpenAI-compatible). The model is a
+         * router combo or model id, e.g. yarm-medium.
+         */
+        'yarm-router' => [
+            'url' => env('NINEROUTER_URL'),
+            'key' => env('NEURON_ROUTER_KEY'),
+            'model' => env('NEURON_ROUTER_MODEL', 'yarm-medium'),
+            'parameters' => [],
+        ],
+
+        /*
          * Audio providers
          */
         'openai-image' => [
